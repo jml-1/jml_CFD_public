@@ -1,0 +1,258 @@
+void Solver::TestCout_ac_anb_bc(Region& region)
+{
+	/************************************* ac *************************************/
+	cout << "test ac_" << endl;
+	//test anb//ok
+	ofstream outfile;
+
+	string output_file_dict = region.GetCaseDictionary();
+
+	output_file_dict += "\\0\\test_ac_";
+	output_file_dict += ".txt";
+
+	ofstream fout(output_file_dict);	//创建 
+
+	outfile.open(output_file_dict);
+
+	int num_members = 0;
+
+	if (outfile.is_open())
+	{
+		int num_elements = region.mesh.num_elements_;
+
+		for (int i = 0; i < num_elements; i++)
+		{
+			outfile << i + 1 << ":\t" << region.coefficients.ac_[i] << endl;
+		}
+		outfile.close();
+	}
+	else
+	{
+		cout << "不能打开test_ac_文件!" << endl;
+	}
+	/************************************* anb *************************************/
+	cout << "test anb_p_" << endl;
+
+	ofstream outfile1;
+
+	string output_file_dict1 = region.GetCaseDictionary();
+
+	output_file_dict1 += "\\0\\test_anb_p_";
+	output_file_dict1 += ".txt";
+
+	ofstream fout1(output_file_dict1);	//创建 
+
+	outfile1.open(output_file_dict1);
+
+	num_members = 0;
+
+	if (outfile1.is_open())
+	{
+		int num_elements = region.mesh.num_elements_;
+
+		for (int i = 0; i < num_elements; i++)
+		{
+			num_members = region.coefficients.anb_p_[i].num_members;
+
+			outfile1 << i + 1 << ":\t" << num_members << "\t";
+			for (int j = 0; j < num_members; j++)
+			{
+				outfile1 << region.coefficients.anb_p_[i].member_array[j] << ' ';
+			}
+			outfile1 << endl;
+		}
+		outfile1.close();
+	}
+	else
+	{
+		cout << "不能打开test_anb_p_文件!" << endl;
+	}
+
+	/************************************* ac *************************************/
+	cout << "test ac_p_" << endl;
+	//test anb//ok
+	ofstream outfile2;
+
+	string output_file_dict2 = region.GetCaseDictionary();
+
+	output_file_dict2 += "\\0\\test_ac_p_";
+	output_file_dict2 += ".txt";
+
+	ofstream fout2(output_file_dict2);	//创建 
+
+	outfile2.open(output_file_dict2);
+
+	num_members = 0;
+
+	if (outfile2.is_open())
+	{
+		int num_elements = region.mesh.num_elements_;
+
+		for (int i = 0; i < num_elements; i++)
+		{
+			outfile2 << i + 1 << ":\t" << region.coefficients.ac_p_[i] << endl;
+		}
+		outfile2.close();
+	}
+	else
+	{
+		cout << "不能打开test_ac_p_文件!" << endl;
+	}
+
+	/************************************* bc_x_ *************************************/
+	cout << "test bc_x_" << endl;
+	//test anb//ok
+	ofstream outfile3;
+
+	string output_file_dict3 = region.GetCaseDictionary();
+
+	output_file_dict3 += "\\0\\test_bc_x_";
+	output_file_dict3 += ".txt";
+
+	ofstream fout3(output_file_dict3);	//创建 
+
+	outfile3.open(output_file_dict3);
+
+	num_members = 0;
+
+	if (outfile3.is_open())
+	{
+		int num_elements = region.mesh.num_elements_;
+
+		for (int i = 0; i < num_elements; i++)
+		{
+			outfile3 << i + 1 << ":\t" << region.coefficients.bc_x_[i] << endl;
+		}
+		outfile3.close();
+	}
+	else
+	{
+		cout << "不能打开test_bc_x_文件!" << endl;
+	}
+
+	/************************************* bc_y_ *************************************/
+	cout << "test bc_y_" << endl;
+	//test anb//ok
+	ofstream outfile4;
+
+	string output_file_dict4 = region.GetCaseDictionary();
+
+	output_file_dict4 += "\\0\\test_bc_y_";
+	output_file_dict4 += ".txt";
+
+	ofstream fout4(output_file_dict4);	//创建 
+
+	outfile4.open(output_file_dict4);
+
+	num_members = 0;
+
+	if (outfile4.is_open())
+	{
+		int num_elements = region.mesh.num_elements_;
+
+		for (int i = 0; i < num_elements; i++)
+		{
+			outfile4 << i + 1 << ":\t" << region.coefficients.bc_y_[i] << endl;
+		}
+		outfile4.close();
+	}
+	else
+	{
+		cout << "不能打开test_bc_y_文件!" << endl;
+	}
+
+	/************************************* bc_z_ *************************************/
+	cout << "test bc_z_" << endl;
+	//test anb//ok
+	ofstream outfile5;
+
+	string output_file_dict5 = region.GetCaseDictionary();
+
+	output_file_dict5 += "\\0\\test_bc_z_";
+	output_file_dict5 += ".txt";
+
+	ofstream fout5(output_file_dict5);	//创建 
+
+	outfile5.open(output_file_dict5);
+
+	num_members = 0;
+
+	if (outfile5.is_open())
+	{
+		int num_elements = region.mesh.num_elements_;
+
+		for (int i = 0; i < num_elements; i++)
+		{
+			outfile5 << i + 1 << ":\t" << region.coefficients.bc_z_[i] << endl;
+		}
+		outfile5.close();
+	}
+	else
+	{
+		cout << "不能打开test_bc_z_文件!" << endl;
+	}
+
+
+	/************************************* bc_p_ *************************************/
+	cout << "test bc_p_" << endl;
+	//test anb//ok
+	ofstream outfile6;
+
+	string output_file_dict6 = region.GetCaseDictionary();
+
+	output_file_dict6 += "\\0\\test_bc_p_";
+	output_file_dict6 += ".txt";
+
+	ofstream fout6(output_file_dict6);	//创建 
+
+	outfile6.open(output_file_dict6);
+
+	num_members = 0;
+
+	if (outfile6.is_open())
+	{
+		int num_elements = region.mesh.num_elements_;
+
+		for (int i = 0; i < num_elements; i++)
+		{
+			outfile6 << i + 1 << ":\t" << region.coefficients.bc_p_[i] << endl;
+		}
+		outfile6.close();
+	}
+	else
+	{
+		cout << "不能打开test_bc_p_文件!" << endl;
+	}
+
+	/************************************* ac *************************************/
+	//cout << "test dphi" << endl;
+	////test anb//ok
+	//ofstream outfile4;
+
+	//string output_file_dict4 = region.GetCaseDictionary();
+
+	//output_file_dict4 += "\\0\\test_dphi_";
+	//output_file_dict4 += to_string(i_component);
+	//output_file_dict4 += ".txt";
+
+	//ofstream fout4(output_file_dict4);	//创建 
+
+	//outfile4.open(output_file_dict4);
+
+	//num_members = 0;
+
+	//if (outfile4.is_open())
+	//{
+	//	int num_elements = region.mesh.num_elements_;
+
+	//	for (int i = 0; i < num_elements; i++)
+	//	{
+	//		outfile4 << i + 1 << ":\t" << region.coefficients.dphi_[i] << endl;
+	//	}
+	//	outfile4.close();
+	//}
+	//else
+	//{
+	//	cout << "不能打开test_dphi_文件!" << endl;
+	//}
+}

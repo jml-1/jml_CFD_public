@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*
+| =========                 |                                                 |
+| \      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \    /   O peration     | Version:  4.1                                   |
+|   \  /    A nd           | Web:      www.OpenFOAM.org                      |
+|    \/     M anipulation  |                                                 |
+*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      turbulenceProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+simulationType RAS;
+
+RAS
+{
+    RASModel        kEpsilon;
+
+    turbulence      on;//off;    //是否运用湍流进行计算，on为运用湍流模型，off为不运用湍流模型
+
+    printCoeffs     off;   //在创建湍流模型对象时候是否将下面设定的参数打印到屏幕上，on打印，off不打印
+}
+
+
+// ************************************************************************* //

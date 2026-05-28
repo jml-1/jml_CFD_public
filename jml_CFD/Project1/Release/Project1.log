@@ -1,0 +1,16 @@
+﻿  cfd_solver.cpp
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(9,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::node_xyz”的左侧
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(16,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::face_node”的左侧
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(39,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::boundary_patch_struct”的左侧
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(81,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::Vec_xyz”的左侧
+  main.cpp
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(9,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::node_xyz”的左侧
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(16,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::face_node”的左侧
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(39,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::boundary_patch_struct”的左侧
+D:\mycode\KCFD\MyCFD\jml_CFD\Project1\cfd_solver.h(81,17): warning C4091: “typedef ”: 没有声明变量时忽略“Mesh::Vec_xyz”的左侧
+  static.cpp
+  正在生成代码
+  Previous IPDB not found, fall back to full compilation.
+  All 466 functions were compiled because no usable IPDB/IOBJ from previous compilation was found.
+  已完成代码的生成
+  Project1.vcxproj -> D:\mycode\KCFD\MyCFD\jml_CFD\Release\Project1.exe

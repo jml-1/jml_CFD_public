@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>jml_CFD 求解器整体架构设计：OpenFOAM 风格离散与 SIMPLE 算法</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 16mm 18mm 16mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: #1c2430;
+      background: #ffffff;
+      font-family: "Microsoft YaHei", "Noto Sans SC", "DengXian", Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.62;
+    }
+
+    h1, h2, h3 {
+      line-height: 1.28;
+      color: #102033;
+      page-break-after: avoid;
+    }
+
+    h1 {
+      margin: 0 0 10mm;
+      font-size: 26pt;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 9mm 0 3mm;
+      padding-bottom: 1.8mm;
+      border-bottom: 1px solid #d5dde8;
+      font-size: 16pt;
+    }
+
+    h3 {
+      margin: 6mm 0 2mm;
+      font-size: 12.5pt;
+    }
+
+    p {
+      margin: 0 0 3mm;
+    }
+
+    ul, ol {
+      margin-top: 1mm;
+      margin-bottom: 4mm;
+      padding-left: 6mm;
+    }
+
+    li {
+      margin-bottom: 1.2mm;
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+      font-size: 9.4pt;
+      background: #f5f7fa;
+      padding: 0.2mm 1mm;
+      border-radius: 2px;
+      color: #26384f;
+    }
+
+    pre {
+      margin: 2mm 0 4mm;
+      padding: 3.2mm;
+      border: 1px solid #dce3ed;
+      border-radius: 3mm;
+      background: #f7f9fc;
+      color: #203044;
+      white-space: pre-wrap;
+      font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+      font-size: 8.6pt;
+      line-height: 1.45;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 3mm 0 5mm;
+      page-break-inside: avoid;
+    }
+
+    th, td {
+      border: 1px solid #d7e0eb;
+      padding: 2mm 2.4mm;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eef3f8;
+      color: #18283d;
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .cover {
+      min-height: 250mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      page-break-after: always;
+    }
+
+    .subtitle {
+      margin-bottom: 8mm;
+      font-size: 13pt;
+      color: #4c6078;
+    }
+
+    .meta {
+      width: 100%;
+      margin-top: 8mm;
+      border-top: 1px solid #d5dde8;
+      padding-top: 5mm;
+      color: #52657b;
+    }
+
+    .note {
+      margin: 3mm 0 5mm;
+      padding: 3mm 4mm;
+      border-left: 4px solid #2f70b7;
+      background: #f1f6fb;
+      page-break-inside: avoid;
+    }
+
+    .warning {
+      margin: 3mm 0 5mm;
+      padding: 3mm 4mm;
+      border-left: 4px solid #bc6c25;
+      background: #fff6ed;
+      page-break-inside: avoid;
+    }
+
+    .small {
+      color: #596b80;
+      font-size: 9.2pt;
+    }
+
+    .diagram {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 3mm;
+      margin: 4mm 0 5mm;
+      page-break-inside: avoid;
+    }
+
+    .box {
+      min-height: 18mm;
+      padding: 3mm;
+      border: 1px solid #cfd9e5;
+      border-radius: 3mm;
+      background: #fbfcfe;
+    }
+
+    .box strong {
+      display: block;
+      margin-bottom: 1mm;
+      color: #13263b;
+    }
+
+    .arrow-row {
+      margin: 1mm 0 4mm;
+      color: #2c5d8f;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+
+    .toc a {
+      color: #183754;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <h1>jml_CFD 求解器整体架构设计</h1>
+    <p class="subtitle">OpenFOAM 风格有限体积离散 + SIMPLE 压力速度耦合算法</p>
+    <p>本文档面向 <code>D:\mycode\MyCFD\jml_CFD</code> 当前项目，目标是给出一套可逐步落地的自研不可压缩 CFD 求解器架构。设计以现有 OpenFOAM 风格 case 目录、<code>polyMesh</code> 网格文件、<code>0/U</code>、<code>0/p</code>、<code>system/fvSchemes</code>、<code>system/fvSolution</code> 为输入规范，以 C++ 模块化重构为主线，以 SIMPLE 算法为第一阶段主求解流程。</p>
+    <div class="meta">
+      <p><strong>项目：</strong>jml_CFD</p>
+      <p><strong>建议阶段：</strong>先实现层流、稳态、不可压缩、同位网格有限体积求解；再扩展瞬态、湍流、非正交修正和 GPU 加速。</p>
+      <p><strong>生成日期：</strong>2026-05-15</p>
+    </div>
+  </section>
+
+  <section class="toc">
+    <h2>目录</h2>
+    <ol>
+      <li><a href="#scope">求解器定位与阶段目标</a></li>
+      <li><a href="#openfoam">OpenFOAM 风格输入格式</a></li>
+      <li><a href="#architecture">总体架构与模块拆分</a></li>
+      <li><a href="#data">核心数据结构</a></li>
+      <li><a href="#fv">有限体积离散设计</a></li>
+      <li><a href="#simple">SIMPLE 算法主流程</a></li>
+      <li><a href="#bc">边界条件体系</a></li>
+      <li><a href="#linear">矩阵与线性求解器</a></li>
+      <li><a href="#io">时间目录、输出和后处理</a></li>
+      <li><a href="#migration">从当前代码迁移的实施路线</a></li>
+    </ol>
+  </section>
+
+  <section id="scope">
+    <h2>1. 求解器定位与阶段目标</h2>
+    <p>建议第一版求解器对应 OpenFOAM 中 <code>simpleFoam</code> 的核心能力：三维非结构网格、不可压缩牛顿流体、稳态层流或简单湍流接口、同位网格存储、SIMPLE 压力速度耦合。这样可以复用你当前已经开始读取的 <code>owner</code>、<code>neighbour</code>、<code>faces</code>、<code>points</code>、<code>boundary</code> 数据结构，也能直接用现有 <code>test_case/cylinder</code> 这类 OpenFOAM case 验证。</p>
+    <table>
+      <tr><th>阶段</th><th>建议目标</th><th>验收方式</th></tr>
+      <tr><td>MVP</td><td>读取 OpenFOAM case，构造几何量，求解稳态不可压缩层流 SIMPLE。</td><td>二维/准二维通道流、方腔流、圆柱绕流低 Re 算例可收敛。</td></tr>
+      <tr><td>第二阶段</td><td>支持非正交修正、更多离散格式、残差输出、ParaView 可读输出。</td><td>与 OpenFOAM 同算例比较压力降、速度剖面、残差趋势。</td></tr>
+      <tr><td>第三阶段</td><td>湍流模型、瞬态 SIMPLE/PISO/PIMPLE、GPU 矩阵装配或求解。</td><td>中等规模网格稳定运行，性能瓶颈可定位。</td></tr>
+    </table>
+    <div class="note">
+      <strong>核心设计原则：</strong>不要把“网格读取、场变量、离散算子、矩阵求解、算法循环”全部放进一个类。CFD 求解器最怕后期扩展时牵一发动全身，第一版就应建立清晰边界。
+    </div>
+  </section>
+
+  <section id="openfoam">
+    <h2>2. OpenFOAM 风格输入格式</h2>
+    <p>建议保留 OpenFOAM case 布局，让你的求解器可以直接读取类似以下目录：</p>
+    <pre>case/
+  0/
+    U
+    p
+  constant/
+    polyMesh/
+      points
+      faces
+      owner
+      neighbour
+      boundary
+    physicalProperties
+    turbulenceProperties
+  system/
+    controlDict
+    fvSchemes
+    fvSolution</pre>
+
+    <h3>2.1 <code>fvSchemes</code> 解析范围</h3>
+    <p>第一版只需要支持稳态 SIMPLE 所需的有限格式，建议映射如下：</p>
+    <table>
+      <tr><th>字典项</th><th>第一版支持</th><th>内部含义</th></tr>
+      <tr><td><code>gradSchemes</code></td><td><code>Gauss linear</code></td><td>面插值后用高斯定理计算单元梯度。</td></tr>
+      <tr><td><code>divSchemes</code></td><td><code>div(phi,U) Gauss upwind</code>、<code>Gauss linearUpwind</code></td><td>动量方程对流项，MVP 建议先做 upwind，再加 linearUpwind。</td></tr>
+      <tr><td><code>laplacianSchemes</code></td><td><code>Gauss linear orthogonal</code></td><td>扩散项，先实现正交贡献，后续加非正交修正。</td></tr>
+      <tr><td><code>interpolationSchemes</code></td><td><code>linear</code></td><td>单元中心量到面心的线性插值。</td></tr>
+      <tr><td><code>snGradSchemes</code></td><td><code>orthogonal</code></td><td>面法向梯度。</td></tr>
+    </table>
+
+    <h3>2.2 <code>fvSolution</code> 建议改为 SIMPLE</h3>
+    <p>你当前 cylinder case 的 <code>fvSolution</code> 使用的是 <code>PISO</code> 段。若目标是 SIMPLE，建议支持并推荐如下结构：</p>
+    <pre>solvers
+{
+    p
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-06;
+        relTol          0.05;
+    }
+
+    U
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-05;
+        relTol          0;
+    }
+}
+
+SIMPLE
+{
+    nNonOrthogonalCorrectors 0;
+    consistent      no;
+    pRefCell        0;
+    pRefValue       0;
+}
+
+relaxationFactors
+{
+    fields
+    {
+        p           0.3;
+    }
+    equations
+    {
+        U           0.7;
+    }
+}</pre>
+  </section>
+
+  <section id="architecture" class="page-break">
+    <h2>3. 总体架构与模块拆分</h2>
+    <p>建议把当前 <code>Project1/cfd_solver.h</code> 和 <code>cfd_solver.cpp</code> 中混在一起的职责拆开。顶层流程仍然很简单：读取 case，构造网格和场，读取格式和求解器设置，进入 SIMPLE 循环，写出结果。</p>
+
+    <div class="diagram">
+      <div class="box"><strong>输入层</strong>CasePaths<br>FoamDict<br>FieldReader<br>controlDict/fvSchemes/fvSolution</div>
+      <div class="box"><strong>网格层</strong>PolyMesh<br>FvMesh<br>GeometryCache<br>BoundaryPatch</div>
+      <div class="box"><strong>场变量层</strong>volScalarField<br>volVectorField<br>surfaceScalarField<br>BoundaryField</div>
+      <div class="box"><strong>离散层</strong>fvm::div<br>fvm::laplacian<br>fvc::grad<br>fvc::flux</div>
+      <div class="box"><strong>矩阵层</strong>fvMatrix<br>LduMatrix<br>Residual<br>Relaxation</div>
+      <div class="box"><strong>求解层</strong>PCG<br>BiCGStab<br>GaussSeidel<br>Preconditioner</div>
+      <div class="box"><strong>算法层</strong>SimpleSolver<br>MomentumPredictor<br>PressureCorrection</div>
+      <div class="box"><strong>输出层</strong>Time<br>FieldWriter<br>Log<br>VTK/OpenFOAM writer</div>
+      <div class="box"><strong>验证层</strong>Unit tests<br>Manufactured cases<br>OpenFOAM 对比</div>
+    </div>
+
+    <h3>3.1 推荐源码目录</h3>
+    <pre>jml_CFD/
+  Project1/                         # 现有 VS 工程，可逐步纳入下面目录
+  src/
+    app/
+      simpleFoamLike.cpp             # main，只负责组织流程
+    core/
+      Types.h                        # scalar、label、Vector3、Tensor3
+      DimensionSet.h                 # 可选：物理量量纲
+      RuntimeSelection.h             # 可选：运行时选择表
+    io/
+      CasePaths.h
+      FoamDictionary.h
+      ControlDict.h
+      FvSchemes.h
+      FvSolution.h
+      FieldIO.h
+    mesh/
+      PolyMesh.h                     # points/faces/owner/neighbour/boundary
+      FvMesh.h                       # 单元、面、patch 与几何缓存
+      MeshGeometry.cpp
+    fields/
+      GeometricField.h
+      VolField.h
+      SurfaceField.h
+      BoundaryField.h
+      BoundaryCondition.h
+    finiteVolume/
+      Interpolation.h
+      Gradient.h
+      Divergence.h
+      Laplacian.h
+      FvMatrix.h
+      Flux.h
+    linearAlgebra/
+      LduMatrix.h
+      LinearSolver.h
+      PcgSolver.h
+      SmoothSolver.h
+      Preconditioner.h
+    physics/
+      TransportModel.h
+      TurbulenceModel.h              # 第一版可只留 laminar
+    solvers/
+      SimpleControl.h
+      SimpleSolver.h
+      MomentumEquation.h
+      PressureEquation.h
+    post/
+      ResidualLogger.h
+      FoamFieldWriter.h
+      VtkWriter.h
+  test_case/
+  docs/</pre>
+
+    <h3>3.2 当前代码的对应迁移</h3>
+    <table>
+      <tr><th>当前类/文件</th><th>建议归属</th><th>处理建议</th></tr>
+      <tr><td><code>Mesh</code></td><td><code>mesh/PolyMesh</code> + <code>mesh/FvMesh</code></td><td>拓扑数据和几何数据拆开，几何量缓存集中管理。</td></tr>
+      <tr><td><code>ReadMesh</code></td><td><code>io/FoamMeshReader</code> + <code>mesh/MeshGeometry</code></td><td>读取文件和计算几何不要放在同一个类。</td></tr>
+      <tr><td><code>ReadSystem</code></td><td><code>io/ControlDict</code>、<code>io/FvSchemes</code>、<code>io/FvSolution</code></td><td>统一字典解析，避免每个文件手写字符串跳读。</td></tr>
+      <tr><td><code>Read_P_U_Condition</code></td><td><code>io/FieldIO</code> + <code>fields/BoundaryCondition</code></td><td>把 internalField、boundaryField、类型和值都读成 Field 对象。</td></tr>
+      <tr><td><code>Fluid</code></td><td><code>volScalarField p</code>、<code>volVectorField U</code>、<code>TransportModel</code></td><td>不要让 Fluid 继承 Mesh，场变量应持有 mesh 引用。</td></tr>
+      <tr><td><code>Equation</code></td><td><code>finiteVolume/FvMatrix</code> + <code>solvers/MomentumEquation</code></td><td>方程装配返回矩阵对象，而不是直接散落在求解器中。</td></tr>
+      <tr><td><code>GPU_Mesh</code></td><td><code>accelerator/</code></td><td>先保持独立接口，等 CPU 版本收敛后再映射矩阵和几何数组。</td></tr>
+    </table>
+  </section>
+
+  <section id="data">
+    <h2>4. 核心数据结构</h2>
+
+    <h3>4.1 网格拓扑：<code>PolyMesh</code></h3>
+    <p><code>PolyMesh</code> 只保存 OpenFOAM polyMesh 的拓扑事实：点、面、owner、neighbour、patch。内部面编号范围为 <code>[0, nInternalFaces)</code>，边界面编号范围为 <code>[nInternalFaces, nFaces)</code>，这与 OpenFOAM 的 LDU 矩阵结构天然匹配。</p>
+    <pre>struct Face {
+    std::vector<label> points;
+};
+
+struct BoundaryPatch {
+    std::string name;
+    std::string physicalType;   // wall, patch, empty, symmetryPlane...
+    label startFace;
+    label nFaces;
+};
+
+class PolyMesh {
+public:
+    std::vector<Vector3> points;
+    std::vector<Face> faces;
+    std::vector<label> owner;
+    std::vector<label> neighbour;   // size = nInternalFaces
+    std::vector<BoundaryPatch> patches;
+};</pre>
+
+    <h3>4.2 有限体积网格：<code>FvMesh</code></h3>
+    <p><code>FvMesh</code> 在 <code>PolyMesh</code> 基础上计算几何量，供离散算子高频访问。几何缓存建议使用连续数组，而不是指针数组，便于后续 CPU cache 优化和 GPU 拷贝。</p>
+    <table>
+      <tr><th>几何量</th><th>记号</th><th>用途</th></tr>
+      <tr><td>单元中心</td><td><code>C[cell]</code></td><td>梯度、面插值、距离计算。</td></tr>
+      <tr><td>单元体积</td><td><code>V[cell]</code></td><td>瞬态项、源项、残差归一化。</td></tr>
+      <tr><td>面心</td><td><code>Cf[face]</code></td><td>边界条件、插值权重。</td></tr>
+      <tr><td>面法向面积矢量</td><td><code>Sf[face]</code></td><td>通量、扩散项、压力梯度。</td></tr>
+      <tr><td>面面积</td><td><code>magSf[face]</code></td><td>法向梯度、边界通量。</td></tr>
+      <tr><td>owner 到 neighbour 矢量</td><td><code>d[face]</code></td><td>扩散系数、非正交修正。</td></tr>
+      <tr><td>线性插值权重</td><td><code>w[face]</code></td><td><code>phi_f = w phi_N + (1-w) phi_P</code>。</td></tr>
+    </table>
+
+    <h3>4.3 场变量：<code>GeometricField</code></h3>
+    <p>建议模仿 OpenFOAM，把场变量写成“内部场 + 边界场”的组合。这样 <code>U</code>、<code>p</code>、<code>phi</code> 的读写、边界条件更新、矩阵装配都能统一。</p>
+    <pre>template&lt;class T&gt;
+class GeometricField {
+public:
+    std::string name;
+    const FvMesh* mesh;
+    std::vector&lt;T&gt; internal;              // size = nCells
+    std::vector&lt;PatchField&lt;T&gt;&gt; boundary; // one per patch
+};
+
+using volScalarField = GeometricField&lt;scalar&gt;;
+using volVectorField = GeometricField&lt;Vector3&gt;;
+using surfaceScalarField = SurfaceField&lt;scalar&gt;;</pre>
+  </section>
+
+  <section id="fv" class="page-break">
+    <h2>5. 有限体积离散设计</h2>
+    <p>控制方程采用不可压缩 Navier-Stokes 方程：</p>
+    <pre>∇ · U = 0
+∂U/∂t + ∇ · (U U) = -∇p/ρ + ∇ · (ν_eff ∇U) + S</pre>
+    <p>第一版 SIMPLE 可先做稳态，因此动量方程写为：</p>
+    <pre>∇ · (U U) - ∇ · (ν_eff ∇U) = -∇p/ρ + S</pre>
+
+    <h3>5.1 OpenFOAM 风格算子划分</h3>
+    <table>
+      <tr><th>类别</th><th>含义</th><th>示例</th></tr>
+      <tr><td><code>fvm::</code></td><td>隐式离散，返回 <code>fvMatrix</code>，贡献到矩阵系数。</td><td><code>fvm::div(phi, U)</code>、<code>fvm::laplacian(nuEff, U)</code></td></tr>
+      <tr><td><code>fvc::</code></td><td>显式计算，返回场变量，不进入主矩阵。</td><td><code>fvc::grad(p)</code>、<code>fvc::flux(U)</code></td></tr>
+    </table>
+    <p>这个划分非常重要。即使你内部不完全照搬 OpenFOAM 类名，也建议保留 <code>fvm</code>/<code>fvc</code> 的概念，因为它能清晰表达“矩阵项”和“已知项”。</p>
+
+    <h3>5.2 对流项</h3>
+    <p>面通量定义为：</p>
+    <pre>phi_f = U_f · Sf</pre>
+    <p>动量方程对流项 <code>div(phi,U)</code> 第一版建议用一阶迎风：</p>
+    <pre>if phi_f &gt;= 0: U_f = U_owner
+else:          U_f = U_neighbour</pre>
+    <p>对应矩阵贡献可以按内部面循环装配到 owner/neighbour 两个单元。后续再实现 <code>linear</code>、<code>linearUpwind grad(U)</code>、TVD 限制器。</p>
+
+    <h3>5.3 扩散项</h3>
+    <p>正交网格上的扩散项：</p>
+    <pre>∫_S Γ ∇φ · dS ≈ Γ_f |Sf| (φ_N - φ_P) / |d|</pre>
+    <p>非正交网格建议第二阶段加入显式修正：</p>
+    <pre>∇φ · Sf = (φ_N - φ_P) |S_orth| / |d| + ∇φ_f · S_nonOrth</pre>
+    <p>OpenFOAM 中 <code>nNonOrthogonalCorrectors</code> 正是用来处理压力方程非正交修正循环的。</p>
+
+    <h3>5.4 梯度项</h3>
+    <p>单元梯度先实现 Gauss linear：</p>
+    <pre>grad(φ)_P = 1 / V_P * Σ_f φ_f Sf</pre>
+    <p>边界面上的 <code>φ_f</code> 由边界条件给出。压力梯度 <code>grad(p)</code> 用于动量预测，也用于残差和后处理。</p>
+
+    <h3>5.5 Rhie-Chow 插值</h3>
+    <p>同位网格上直接用线性插值得到面速度，压力和速度容易棋盘振荡。SIMPLE 第一版应预留 Rhie-Chow 面通量修正：</p>
+    <pre>phiHbyA = flux(HbyA)
+phi = phiHbyA - rAUf * snGrad(p) * |Sf|</pre>
+    <p>这里 <code>rAU = 1 / A_U.diag()</code>，<code>rAUf</code> 是 <code>rAU</code> 的面插值。压力方程实际求解的是压力修正带来的通量连续性。</p>
+  </section>
+
+  <section id="simple">
+    <h2>6. SIMPLE 算法主流程</h2>
+    <p>SIMPLE 的核心是先用旧压力求动量预测，再通过压力方程修正通量和速度，使连续性方程尽量满足。</p>
+
+    <h3>6.1 主循环伪代码</h3>
+    <pre>read case
+build mesh geometry
+read U, p, transport, fvSchemes, fvSolution
+initialize phi = flux(U)
+
+while simple.loop():
+    update boundary conditions
+    update nuEff
+
+    // 1. 动量预测
+    UEqn = fvm::div(phi, U) - fvm::laplacian(nuEff, U)
+    UEqn.relax(alphaU)
+    solve(UEqn == -fvc::grad(p))
+
+    // 2. 构造 HbyA 和面通量
+    rAU = 1.0 / UEqn.A()
+    HbyA = constrainHbyA(UEqn.H() * rAU, U, p)
+    phiHbyA = fvc::flux(HbyA)
+
+    // 3. 压力修正，含非正交循环
+    for corr in nNonOrthogonalCorrectors:
+        pEqn = fvm::laplacian(rAU, p) == fvc::div(phiHbyA)
+        pEqn.setReference(pRefCell, pRefValue)
+        pEqn.solve()
+        if corr is final:
+            phi = phiHbyA - pEqn.flux()
+
+    // 4. 压力松弛与速度修正
+    p.relax(alphaP)
+    U = HbyA - rAU * fvc::grad(p)
+    U.correctBoundaryConditions()
+
+    // 5. 连续性误差和残差
+    continuityErr = sum(abs(fvc::div(phi)) * V)
+    write if needed</pre>
+
+    <h3>6.2 动量方程</h3>
+    <p>OpenFOAM 风格可以表达为：</p>
+    <pre>tmp&lt;fvVectorMatrix&gt; UEqn
+(
+    fvm::div(phi, U)
+  - fvm::laplacian(nuEff, U)
+);
+
+UEqn.relax();
+solve(UEqn == -fvc::grad(p));</pre>
+    <p>自研实现中不必真的写 <code>tmp</code>，但建议保持“方程装配 -> 松弛 -> 求解 -> 更新场”的语义。</p>
+
+    <h3>6.3 压力方程</h3>
+    <p>由连续性和速度修正关系得到：</p>
+    <pre>U = HbyA - rAU ∇p
+∇ · U = 0
+=> ∇ · (rAU ∇p) = ∇ · HbyA</pre>
+    <p>离散后形成压力 Poisson 型方程。封闭域需要参考压力，当前代码里已有 <code>Check_Cavity_if_need_Pref</code> 的思路，可以迁移到 <code>PressureEquation</code> 或 <code>SimpleControl</code>。</p>
+
+    <h3>6.4 亚松弛</h3>
+    <p>SIMPLE 稳定性高度依赖松弛。建议第一版强制支持：</p>
+    <table>
+      <tr><th>对象</th><th>常用范围</th><th>实现方式</th></tr>
+      <tr><td>动量方程 <code>U</code></td><td>0.5 - 0.9</td><td>矩阵松弛：增大对角系数，把差额加到源项。</td></tr>
+      <tr><td>压力场 <code>p</code></td><td>0.2 - 0.5</td><td>场松弛：<code>p = p_old + alphaP * (p_new - p_old)</code>。</td></tr>
+      <tr><td>湍流量</td><td>0.3 - 0.8</td><td>第二阶段加入。</td></tr>
+    </table>
+  </section>
+
+  <section id="bc" class="page-break">
+    <h2>7. 边界条件体系</h2>
+    <p>边界条件不要只读成字符串和值。它应该是能参与“更新边界值、贡献矩阵系数、修正通量”的对象。建议先支持以下类型：</p>
+    <table>
+      <tr><th>OpenFOAM 类型</th><th>适用场</th><th>第一版行为</th></tr>
+      <tr><td><code>fixedValue</code></td><td><code>U</code>、<code>p</code></td><td>边界面值固定；扩散项作为 Dirichlet 边界贡献到源项。</td></tr>
+      <tr><td><code>zeroGradient</code></td><td><code>U</code>、<code>p</code></td><td>边界面值等于 owner 单元值；法向梯度为 0。</td></tr>
+      <tr><td><code>noSlip</code></td><td><code>U</code></td><td>等价于 <code>fixedValue uniform (0 0 0)</code>。</td></tr>
+      <tr><td><code>symmetryPlane</code></td><td><code>U</code>、<code>p</code></td><td>法向速度为 0，标量零梯度；MVP 可先近似为 slip/zeroGradient。</td></tr>
+      <tr><td><code>empty</code></td><td>准二维 case</td><td>不参与三维求解通量；检查网格厚度方向只有一层。</td></tr>
+      <tr><td><code>inletOutlet</code></td><td><code>U</code>、<code>p</code></td><td>第二阶段支持，依赖通量方向。</td></tr>
+    </table>
+
+    <h3>7.1 边界条件接口</h3>
+    <pre>template&lt;class T&gt;
+class PatchField {
+public:
+    virtual void updateCoeffs(const FvMesh&amp; mesh,
+                              const GeometricField&lt;T&gt;&amp; field) = 0;
+
+    virtual void addMatrixBoundaryContribution(FvMatrix&lt;T&gt;&amp; matrix,
+                                               const BoundaryPatch&amp; patch) = 0;
+};</pre>
+    <p>这样离散算子不需要知道所有边界类型细节，只调用统一接口。</p>
+  </section>
+
+  <section id="linear">
+    <h2>8. 矩阵与线性求解器</h2>
+    <p>OpenFOAM 对非结构网格使用 LDU 稀疏结构。你的 <code>owner/neighbour</code> 面顺序天然可以构造 LDU：</p>
+    <table>
+      <tr><th>数组</th><th>大小</th><th>含义</th></tr>
+      <tr><td><code>diag[cell]</code></td><td><code>nCells</code></td><td>对角系数。</td></tr>
+      <tr><td><code>upper[face]</code></td><td><code>nInternalFaces</code></td><td>owner 行中 neighbour 列的系数。</td></tr>
+      <tr><td><code>lower[face]</code></td><td><code>nInternalFaces</code></td><td>neighbour 行中 owner 列的系数。</td></tr>
+      <tr><td><code>source[cell]</code></td><td><code>nCells</code></td><td>右端项。</td></tr>
+    </table>
+    <pre>class LduMatrix {
+public:
+    std::vector&lt;scalar&gt; diag;
+    std::vector&lt;scalar&gt; upper;
+    std::vector&lt;scalar&gt; lower;
+    std::vector&lt;scalar&gt; source;
+    const std::vector&lt;label&gt;* owner;
+    const std::vector&lt;label&gt;* neighbour;
+};</pre>
+
+    <h3>8.1 求解器优先级</h3>
+    <table>
+      <tr><th>方程</th><th>矩阵特性</th><th>建议求解器</th></tr>
+      <tr><td>压力 <code>p</code></td><td>近似对称正定，需参考压力。</td><td>PCG + DIC/Diagonal。</td></tr>
+      <tr><td>速度 <code>U</code></td><td>对流占优时非对称。</td><td>Gauss-Seidel/SmoothSolver 起步，后续 BiCGStab。</td></tr>
+      <tr><td>湍流量</td><td>非对称，源项强。</td><td>SmoothSolver 或 BiCGStab。</td></tr>
+    </table>
+
+    <h3>8.2 残差定义</h3>
+    <p>每次线性求解记录初始残差、最终残差和迭代数。建议统一输出：</p>
+    <pre>Solving for Ux, Initial residual = 1.2e-03, Final residual = 7.0e-06, No Iterations 18
+Solving for p,  Initial residual = 9.4e-04, Final residual = 4.1e-05, No Iterations 35
+time step continuity errors: sum local = ..., global = ...</pre>
+  </section>
+
+  <section id="io" class="page-break">
+    <h2>9. 时间目录、输出和后处理</h2>
+    <p>即使第一版做稳态，也建议保留 OpenFOAM 的 Time 概念：<code>startTime</code>、<code>endTime</code>、<code>writeInterval</code> 控制迭代和输出。对 SIMPLE 稳态而言，可以把 iteration 当作 time index。</p>
+    <table>
+      <tr><th>模块</th><th>职责</th></tr>
+      <tr><td><code>Time</code></td><td>读取 <code>controlDict</code>，管理当前迭代、输出周期和目录名。</td></tr>
+      <tr><td><code>FoamFieldWriter</code></td><td>写出 <code>volScalarField</code>、<code>volVectorField</code> 到 OpenFOAM 格式。</td></tr>
+      <tr><td><code>ResidualLogger</code></td><td>输出每次外迭代和线性迭代残差。</td></tr>
+      <tr><td><code>VtkWriter</code></td><td>可选，直接写 VTK 方便 ParaView 检查。</td></tr>
+    </table>
+    <p>输出路径建议保持：</p>
+    <pre>case/
+  100/
+    U
+    p
+    phi      # 可选 surfaceScalarField
+  log.simple</pre>
+  </section>
+
+  <section id="migration">
+    <h2>10. 从当前代码迁移的实施路线</h2>
+    <h3>10.1 第一阶段：整理基础设施</h3>
+    <ol>
+      <li>保留现有 <code>Project1</code> 工程可编译，把 <code>Mesh</code> 中的裸指针逐步替换为 <code>std::vector</code>。</li>
+      <li>把 <code>ReadMesh</code> 拆成 <code>FoamMeshReader</code> 和 <code>MeshGeometry</code>，并给几何计算加单元测试。</li>
+      <li>实现通用 <code>FoamDictionary</code>，支持注释、分号、花括号、列表和 <code>$p</code> 这种简单继承。</li>
+      <li>实现 <code>volScalarField</code>、<code>volVectorField</code> 的读取、写出和边界场存储。</li>
+    </ol>
+
+    <h3>10.2 第二阶段：矩阵和离散算子</h3>
+    <ol>
+      <li>建立 <code>LduMatrix</code>，先实现标量方程装配和 PCG。</li>
+      <li>实现 <code>fvc::grad(p)</code>、<code>fvc::flux(U)</code>、<code>fvm::laplacian(nu,p)</code>。</li>
+      <li>实现向量方程矩阵：可以先把 <code>Ux</code>、<code>Uy</code>、<code>Uz</code> 当作三个标量矩阵求解。</li>
+      <li>完成边界条件对矩阵和通量的贡献。</li>
+    </ol>
+
+    <h3>10.3 第三阶段：SIMPLE 求解器</h3>
+    <ol>
+      <li>实现 <code>SimpleControl</code> 读取 <code>SIMPLE</code> 和 <code>relaxationFactors</code>。</li>
+      <li>实现动量预测方程，先用 upwind 对流和 orthogonal 扩散。</li>
+      <li>实现压力方程和参考压力设置。</li>
+      <li>加入 Rhie-Chow 面通量修正，检查连续性误差。</li>
+      <li>对比 OpenFOAM 同算例残差趋势和主流物理量。</li>
+    </ol>
+
+    <h3>10.4 验证算例建议</h3>
+    <table>
+      <tr><th>算例</th><th>目的</th><th>重点检查</th></tr>
+      <tr><td>一维扩散</td><td>验证 Laplacian 和 Dirichlet/Neumann 边界。</td><td>解析解误差、矩阵系数符号。</td></tr>
+      <tr><td>二维 Poiseuille 流</td><td>验证压力驱动流和壁面 noSlip。</td><td>抛物线速度剖面、压力降。</td></tr>
+      <tr><td>Lid-driven cavity</td><td>验证压力速度耦合。</td><td>残差收敛、中心线速度。</td></tr>
+      <tr><td>Cylinder low Re</td><td>验证复杂边界和非结构网格。</td><td>绕流速度场、压力分布、质量守恒。</td></tr>
+    </table>
+
+    <div class="warning">
+      <strong>实现时最容易踩的坑：</strong>面法向方向必须与 owner -> neighbour 约定一致；边界面只有 owner；压力方程封闭域必须设置参考压力；同位网格必须做 Rhie-Chow 通量修正；亚松弛不要省略。
+    </div>
+
+    <h3>10.5 推荐最小主程序形态</h3>
+    <pre>int main(int argc, char** argv)
+{
+    CasePaths paths = CasePaths::fromArgs(argc, argv);
+
+    Time runTime(paths);
+    FvMesh mesh = FoamMeshReader(paths).read();
+    mesh.updateGeometry();
+
+    volVectorField U = FieldIO::readVector(mesh, runTime.timeName(), "U");
+    volScalarField p = FieldIO::readScalar(mesh, runTime.timeName(), "p");
+    TransportModel transport(paths.constant());
+    FvSchemes schemes(paths.system() / "fvSchemes");
+    FvSolution solution(paths.system() / "fvSolution");
+
+    SimpleSolver solver(mesh, U, p, transport, schemes, solution, runTime);
+    solver.run();
+
+    return 0;
+}</pre>
+
+    <h2>结论</h2>
+    <p>这套架构的关键不是把 OpenFOAM 完整复刻一遍，而是借用它最成熟的边界：case 输入格式、<code>fvm/fvc</code> 离散语义、LDU 矩阵结构和 SIMPLE 控制流程。第一版只要把网格、场、矩阵、边界和 SIMPLE 主循环打通，就已经是一个可以持续演进的 CFD 求解器骨架。后续任何复杂能力，例如湍流模型、非正交修正、瞬态算法或 GPU 加速，都能在这个骨架上自然增加。</p>
+  </section>
+</body>
+</html>
